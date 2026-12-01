@@ -1,7 +1,5 @@
 # Backhaulin
 
-> The application source and Compose configuration have not yet been published in this repository. The setup instructions below describe the local prototype and will be usable once those files are added.
-
 Backhaulin is a standalone backhaul planning application extracted from
 [parcel-tracker-gps](https://github.com/blue-smarty/parcel-tracker-gps) at commit
 `370a4c0b0140e6d7737fb59ea51c80e027b7cd38`. It includes a Spring Boot API,
