@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +31,7 @@ import com.parceltracker.repository.CourierAccountRepository;
 import com.parceltracker.repository.CustomerAccountRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -94,6 +96,65 @@ class BackhaulServiceTest {
                 "route-ref", now.plusSeconds(1800), "dispatcher");
         assertEquals("CHECKS_PASSED", result.result());
         assertTrue(result.offer() != null);
+    }
+
+    @Test
+    void ranksSuggestionsByRequestedRateFitWithoutCreatingOffers() {
+        Instant now = Instant.now();
+        BackhaulLoad betterFit = load("brisbane", "canberra", now);
+        betterFit.setId("load-better-fit");
+        betterFit.setRequestedRate(new BigDecimal("400.00"));
+        BackhaulLoad worseFit = load("brisbane", "canberra", now);
+        worseFit.setId("load-worse-fit");
+        worseFit.setRequestedRate(new BigDecimal("250.00"));
+        BackhaulEmptyLeg leg = emptyLeg("brisbane", "canberra", now);
+        BackhaulLaneRate floor = laneRate("brisbane|canberra", "500.00");
+        when(loads.findByStatusOrderByCreatedAtDesc("OPEN")).thenReturn(List.of(worseFit, betterFit));
+        when(emptyLegs.findByStatusAndAvailableAtAfterOrderByAvailableAtAsc(eq("AVAILABLE"), any()))
+                .thenReturn(List.of(leg));
+        when(laneRates.findById("brisbane|canberra")).thenReturn(Optional.of(floor));
+        when(trucks.findById("courier-1")).thenReturn(Optional.of(truck()));
+        when(fatigueRecords.findFirstByCourierIdOrderByRecordedAtDesc("courier-1"))
+                .thenReturn(Optional.of(fatigue(now)));
+
+        List<BackhaulService.DispatchSuggestion> suggestions = service.dispatchSuggestions();
+
+        assertEquals(2, suggestions.size());
+        assertEquals("load-better-fit", suggestions.get(0).loadId());
+        assertTrue(suggestions.get(0).score() > suggestions.get(1).score());
+        assertEquals(new BigDecimal("500.00"), suggestions.get(0).suggestedRate());
+        assertEquals(1, suggestions.get(0).offerRequirements().size());
+        verifyNoInteractions(offers, checks);
+    }
+
+    @Test
+    void excludesLaneTruckAndFatigueIneligibleSuggestions() {
+        Instant now = Instant.now();
+        BackhaulLoad load = load("brisbane", "canberra", now);
+        load.setRequestedRate(new BigDecimal("500.00"));
+        BackhaulEmptyLeg wrongLane = emptyLeg("brisbane", "sydney", now);
+        wrongLane.setId("wrong-lane");
+        BackhaulEmptyLeg unsuitableTruck = emptyLeg("brisbane", "canberra", now);
+        unsuitableTruck.setId("unsuitable-truck");
+        unsuitableTruck.setCourierId("courier-2");
+        BackhaulEmptyLeg staleFatigue = emptyLeg("brisbane", "canberra", now);
+        staleFatigue.setId("stale-fatigue");
+        staleFatigue.setCourierId("courier-3");
+        BackhaulTruck tooSmall = truck();
+        tooSmall.setPayloadKg(200);
+        BackhaulFatigueRecord expiredFatigue = fatigue(now.minusSeconds(3700));
+        when(loads.findByStatusOrderByCreatedAtDesc("OPEN")).thenReturn(List.of(load));
+        when(emptyLegs.findByStatusAndAvailableAtAfterOrderByAvailableAtAsc(eq("AVAILABLE"), any()))
+                .thenReturn(List.of(wrongLane, unsuitableTruck, staleFatigue));
+        when(laneRates.findById("brisbane|canberra"))
+                .thenReturn(Optional.of(laneRate("brisbane|canberra", "500.00")));
+        when(trucks.findById("courier-2")).thenReturn(Optional.of(tooSmall));
+        when(trucks.findById("courier-3")).thenReturn(Optional.of(truck()));
+        when(fatigueRecords.findFirstByCourierIdOrderByRecordedAtDesc("courier-3"))
+                .thenReturn(Optional.of(expiredFatigue));
+
+        assertTrue(service.dispatchSuggestions().isEmpty());
+        verifyNoInteractions(offers, checks);
     }
 
     @Test

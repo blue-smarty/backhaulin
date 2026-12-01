@@ -88,6 +88,16 @@ Loads with all required shipper declarations enter dispatcher review and cannot
 be matched until approved; rejected loads retain a reason visible to the shipper.
 Shippers can accept, decline, or counter offers after approval.
 
+Administrators and dispatchers can preview ranked candidates with
+`GET /api/backhaul/offers/suggestions`. Results include a suggested rate at
+least equal to both the shipper's requested rate and the configured lane floor.
+The score weights rate fit (60 points) and operational readiness (40 points:
+empty-leg/fatigue record freshness and available work hours). Suggestions omit
+lane-mismatched, stale, unavailable, or truck/fatigue-ineligible pairs. They
+remain advisory: dispatchers must still provide route-access evidence and a
+feasible work/elapsed-time plan when creating an offer, where all constraints
+are checked again.
+
 Empty legs are available immediately, have a manually entered origin and
 destination, and become ineligible after four hours. A driver can have only one
 available leg; creating another expires a stale leg first. Matching uses the
