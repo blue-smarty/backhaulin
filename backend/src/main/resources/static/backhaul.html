@@ -23,7 +23,7 @@
       <section class="view active-view">
         <p id="pageMessage" class="form-message" role="alert"></p>
         <div class="section-heading">
-          <div><p class="eyebrow">BACKHAUL MARKETPLACE</p><h2>Turn empty legs into loaded returns.</h2></div>
+          <div><p id="workspaceEyebrow" class="eyebrow">BACKHAUL MARKETPLACE</p><h2 id="workspaceTitle">Turn empty legs into loaded returns.</h2></div>
         </div>
         <p class="demo-warning"><strong>Decision support only.</strong> Automated checks do not certify legal compliance or road access. Verify the proposed route with the NHVR Journey Planner/permit process and confirm fatigue records against the driver's approved work diary. Every party retains its Chain of Responsibility duties.</p>
 
@@ -96,7 +96,37 @@
         </section>
 
         <section id="dispatchPanel" class="panel" hidden>
-          <div class="panel-heading"><div><p class="eyebrow">DISPATCH MATCHING</p><h3>Offer return freight to an empty truck</h3></div><button id="refreshMatching" class="button button-quiet" type="button">Refresh</button></div>
+          <div class="panel-heading"><div><p class="eyebrow">DECK PREVIEW</p><h3>Plan pallet positions</h3></div><button id="refreshMatching" class="button button-quiet" type="button">Refresh</button></div>
+          <section class="deck-builder" aria-labelledby="deckRouteTitle">
+            <div class="deck-route">
+              <label class="sr-only" for="deckOrigin">Origin</label>
+              <input id="deckOrigin" maxlength="255" placeholder="Origin" autocomplete="address-level2">
+              <span aria-hidden="true">→</span>
+              <label class="sr-only" for="deckDestination">Destination</label>
+              <input id="deckDestination" maxlength="255" placeholder="Destination" autocomplete="address-level2">
+            </div>
+            <h4 id="deckRouteTitle" class="sr-only">Choose a truck and plan deck space</h4>
+            <div id="deckVehicles" class="deck-vehicles" role="group" aria-label="Active truck profiles">
+              <p class="field-note">Loading active truck profiles…</p>
+            </div>
+            <div class="deck-status"><span class="deck-status-dot"></span> Illustrative deck preview</div>
+            <div class="deck-map-wrap">
+              <div id="deckMap" class="deck-map" role="group" aria-label="Illustrative pallet positions"></div>
+            </div>
+            <div class="deck-summary">
+              <div class="deck-open-count"><strong id="deckOpenCount">6</strong><span>Pallet positions<br>marked open</span></div>
+              <div class="deck-payload"><span id="deckPayloadLabel">Rated payload</span><strong id="deckPayload">Choose a truck profile</strong></div>
+            </div>
+            <div class="deck-options">
+              <label class="deck-toggle"><span>Tailgate lift</span><input id="deckTailgate" type="checkbox"><i aria-hidden="true"></i><small>Off</small></label>
+              <label class="deck-toggle"><span>Side curtain access</span><input id="deckSideCurtain" type="checkbox" checked><i aria-hidden="true"></i><small>On</small></label>
+            </div>
+            <p class="deck-disclaimer">Deck positions and access toggles are a visual planning aid only; they are not saved or checked for load fit. Publishing creates an empty leg for the selected truck and route.</p>
+            <button id="publishDeckButton" class="button deck-publish" type="button" disabled>Publish Open Spaces &amp; Match Loads</button>
+            <p id="deckMessage" class="form-message" role="status"></p>
+          </section>
+          <details class="dispatch-tools">
+            <summary>Dispatch and matching tools</summary>
           <p class="field-note">A truck profile and a driver-submitted fatigue record no older than one hour are required. The route evidence reference is stored for audit, not independently checked.</p>
           <section class="auto-dispatch">
             <h3>Loads awaiting review</h3>
@@ -179,6 +209,7 @@
           <div id="auditDetails" class="support-list"></div>
           <h3>Active offers and counters</h3>
           <div id="activeOffers" class="support-list"></div>
+          </details>
         </section>
       </section>
     </main>

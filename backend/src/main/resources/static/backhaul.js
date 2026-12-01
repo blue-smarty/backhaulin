@@ -3,6 +3,38 @@
   let identity;
   let loads = [];
   let emptyLegs = [];
+  let trucks = [];
+  let selectedTruckId = '';
+  const deckSlots = Array.from({ length: 22 }, (_, index) => index < 16);
+
+  function renderDeckBuilder() {
+    const activeTrucks = trucks.filter(truck => truck.active);
+    if (!activeTrucks.some(truck => truck.courierId === selectedTruckId)) {
+      selectedTruckId = activeTrucks[0]?.courierId || '';
+    }
+
+    byId('deckVehicles').innerHTML = activeTrucks.length
+      ? activeTrucks.map(truck => `<button class="deck-vehicle${truck.courierId === selectedTruckId ? ' selected' : ''}"
+          type="button" data-deck-truck="${escapeHtml(truck.courierId)}"
+          aria-pressed="${truck.courierId === selectedTruckId}">
+          <strong>${escapeHtml(truck.equipment)}</strong><span>${escapeHtml(truck.courierId)}</span></button>`).join('')
+      : '<p class="field-note">No active truck profiles. Register one in Dispatch and matching tools to continue.</p>';
+
+    byId('deckMap').innerHTML = deckSlots.map((loaded, index) =>
+      `<button class="deck-slot${loaded ? ' loaded' : ' open'}" type="button"
+        data-deck-slot="${index}" aria-pressed="${!loaded}"
+        aria-label="Pallet position ${index + 1}, ${loaded ? 'marked loaded' : 'marked open'}; click to toggle">
+        ${loaded ? '<span class="deck-pallet" aria-hidden="true"></span><span class="sr-only">Loaded</span>'
+          : '<span aria-hidden="true">+</span><small>OPEN</small>'}</button>`
+    ).join('');
+    byId('deckOpenCount').textContent = String(deckSlots.filter(loaded => !loaded).length);
+
+    const selectedTruck = activeTrucks.find(truck => truck.courierId === selectedTruckId);
+    byId('deckPayload').textContent = selectedTruck
+      ? `${Number(selectedTruck.payloadKg).toLocaleString()} kg`
+      : 'Choose a truck profile';
+    byId('publishDeckButton').disabled = !selectedTruck;
+  }
 
   function freightSummary(load) {
     return [
@@ -59,12 +91,14 @@
   }
 
   async function loadDispatchData() {
-    const [pendingLoads, openLoads, legs, floors, activeOffers] = await Promise.all([
+    const [pendingLoads, openLoads, legs, floors, activeOffers, truckProfiles] = await Promise.all([
       api('/api/backhaul/loads/review'), api('/api/backhaul/loads'), api('/api/backhaul/empty-legs'),
-      api('/api/backhaul/rate-floors'), api('/api/backhaul/offers')
+      api('/api/backhaul/rate-floors'), api('/api/backhaul/offers'), api('/api/backhaul/trucks')
     ]);
     loads = openLoads;
     emptyLegs = legs;
+    trucks = truckProfiles;
+    renderDeckBuilder();
     byId('pendingReviews').innerHTML = pendingLoads.length ? pendingLoads.map(load =>
       `<div class="support-item"><strong>${escapeHtml(load.origin)} → ${escapeHtml(load.destination)}</strong>
         <span>${escapeHtml(load.description)} · ${freightSummary(load)}</span>
@@ -168,6 +202,10 @@
     byId('shipperPanel').hidden = !canPostLoads;
     byId('driverPanel').hidden = identity.role !== 'COURIER';
     byId('dispatchPanel').hidden = !['ADMIN', 'DISPATCHER'].includes(identity.role);
+    if (['ADMIN', 'DISPATCHER'].includes(identity.role)) {
+      byId('workspaceEyebrow').textContent = 'DISPATCH MATCHING';
+      byId('workspaceTitle').textContent = 'Visual Deck Builder';
+    }
     byId('loadShipperEmailField').hidden = identity.role === 'CUSTOMER';
     byId('myLoads').hidden = identity.role !== 'CUSTOMER';
     byId('myOffers').hidden = identity.role !== 'CUSTOMER';
@@ -241,6 +279,63 @@
 
     if (['ADMIN', 'DISPATCHER'].includes(identity.role)) {
       byId('accountAdmin').hidden = identity.role !== 'ADMIN';
+      byId('deckVehicles').addEventListener('click', event => {
+        const button = event.target.closest('[data-deck-truck]');
+        if (!button) return;
+        selectedTruckId = button.dataset.deckTruck;
+        renderDeckBuilder();
+      });
+      byId('deckMap').addEventListener('click', event => {
+        const button = event.target.closest('[data-deck-slot]');
+        if (!button) return;
+        const index = Number(button.dataset.deckSlot);
+        deckSlots[index] = !deckSlots[index];
+        renderDeckBuilder();
+      });
+      byId('deckTailgate').addEventListener('change', event => {
+        event.target.nextElementSibling.nextElementSibling.textContent = event.target.checked ? 'On' : 'Off';
+      });
+      byId('deckSideCurtain').addEventListener('change', event => {
+        event.target.nextElementSibling.nextElementSibling.textContent = event.target.checked ? 'On' : 'Off';
+      });
+      byId('publishDeckButton').addEventListener('click', async () => {
+        const origin = byId('deckOrigin').value.trim();
+        const destination = byId('deckDestination').value.trim();
+        const truck = trucks.find(item => item.courierId === selectedTruckId && item.active);
+        if (!truck) {
+          setMessage('deckMessage', 'Choose an active truck profile before publishing.', 'error');
+          return;
+        }
+        if (!origin || !destination) {
+          setMessage('deckMessage', 'Enter both an origin and a destination.', 'error');
+          return;
+        }
+        if (!deckSlots.some(loaded => !loaded)) {
+          setMessage('deckMessage', 'Mark at least one pallet position open before publishing.', 'error');
+          return;
+        }
+        const button = byId('publishDeckButton');
+        button.disabled = true;
+        try {
+          await api('/api/backhaul/empty-legs', {
+            method: 'POST',
+            body: JSON.stringify({ courierId: truck.courierId, origin, destination })
+          });
+          setMessage('deckMessage',
+            'Empty leg published. Deck positions are not saved; choose an open load in matching tools below.',
+            'success');
+          try {
+            await loadDispatchData();
+          } catch (error) {
+            setMessage('deckMessage',
+              `Empty leg published, but matching tools could not refresh: ${error.message}`, 'error');
+          }
+        } catch (error) {
+          setMessage('deckMessage', `Could not publish empty leg: ${error.message}`, 'error');
+        } finally {
+          button.disabled = !trucks.some(item => item.courierId === selectedTruckId && item.active);
+        }
+      });
       if (identity.role === 'ADMIN') {
         byId('accountForm').addEventListener('submit', async event => {
           event.preventDefault();
