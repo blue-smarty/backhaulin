@@ -150,6 +150,73 @@ class BackhaulServiceTest {
         org.junit.jupiter.api.Assertions.assertTrue(audit.getValue().getReasons().contains("rated payload"));
     }
 
+    @Test
+    void postsDetailedLoadIntoDispatcherReviewBeforeMatching() {
+        when(customers.existsById("shipper@example.com")).thenReturn(true);
+        when(loads.save(any(BackhaulLoad.class))).thenAnswer(call -> call.getArgument(0));
+        when(checks.save(any(BackhaulComplianceCheck.class))).thenAnswer(call -> call.getArgument(0));
+
+        Instant now = Instant.now();
+        BackhaulLoad request = new BackhaulLoad();
+        request.setDescription("Refrigerated produce");
+        request.setFreightType("Refrigerated");
+        request.setEquipment("Refrigerated");
+        request.setTemperatureC(new BigDecimal("-2.5"));
+        request.setPalletCount(18);
+        request.setDangerousGoods(true);
+        request.setDangerousGoodsClass("Class 3, UN 1203");
+        request.setOrigin("Brisbane");
+        request.setDestination("Canberra");
+        request.setWeightKg(400);
+        request.setHeightCm(100);
+        request.setWidthCm(100);
+        request.setLengthCm(200);
+        request.setPickupAt(now.plusSeconds(3600));
+        request.setPickupWindowEnd(now.plusSeconds(7200));
+        request.setDeliveryWindowStart(now.plusSeconds(10800));
+        request.setDeliverBy(now.plusSeconds(14400));
+        request.setRequestedRate(new BigDecimal("800.00"));
+        request.setMassAccurate(true);
+        request.setScheduleSafe(true);
+        request.setPrimaryDutyAcknowledged(true);
+
+        BackhaulLoad posted = service.postLoad(request, "SHIPPER@example.com");
+
+        assertEquals("PENDING_REVIEW", posted.getStatus());
+        assertEquals("Refrigerated", posted.getFreightType());
+        assertEquals(new BigDecimal("-2.5"), posted.getTemperatureC());
+        assertEquals(18, posted.getPalletCount());
+        assertEquals("Class 3, UN 1203", posted.getDangerousGoodsClass());
+        assertEquals(now.plusSeconds(7200), posted.getPickupWindowEnd());
+
+        when(loads.findById(posted.getId())).thenReturn(Optional.of(posted));
+        BackhaulLoad approved = service.reviewLoad(posted.getId(), "APPROVE", null, "dispatcher");
+        assertEquals("OPEN", approved.getStatus());
+        ArgumentCaptor<BackhaulComplianceCheck> audit = ArgumentCaptor.forClass(BackhaulComplianceCheck.class);
+        verify(checks, org.mockito.Mockito.times(2)).save(audit.capture());
+        assertEquals("REVIEW_PENDING", audit.getAllValues().get(0).getResult());
+        assertEquals("REVIEW_APPROVED", audit.getAllValues().get(1).getResult());
+    }
+
+    @Test
+    void rejectionRequiresAndRecordsAReason() {
+        BackhaulLoad pending = new BackhaulLoad();
+        pending.setId("load-review");
+        pending.setStatus("PENDING_REVIEW");
+        when(loads.findById("load-review")).thenReturn(Optional.of(pending));
+        when(loads.save(any(BackhaulLoad.class))).thenAnswer(call -> call.getArgument(0));
+        when(checks.save(any(BackhaulComplianceCheck.class))).thenAnswer(call -> call.getArgument(0));
+
+        BackhaulLoad rejected = service.reviewLoad("load-review", "REJECT", "Missing load restraint details", "dispatcher");
+
+        assertEquals("REJECTED", rejected.getStatus());
+        assertEquals("Missing load restraint details", rejected.getRejectionReason());
+        ArgumentCaptor<BackhaulComplianceCheck> audit = ArgumentCaptor.forClass(BackhaulComplianceCheck.class);
+        verify(checks).save(audit.capture());
+        assertEquals("REVIEW_REJECTED", audit.getValue().getResult());
+        assertEquals("dispatcher", audit.getValue().getCheckedBy());
+    }
+
     private static BackhaulLoad load(String origin, String destination, Instant now) {
         BackhaulLoad load = new BackhaulLoad();
         load.setId("load-1");

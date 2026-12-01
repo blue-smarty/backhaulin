@@ -4,11 +4,30 @@
   let loads = [];
   let emptyLegs = [];
 
+  function freightSummary(load) {
+    return [
+      load.freightType,
+      load.equipment,
+      load.palletCount == null ? null : `${load.palletCount} pallets/units`,
+      load.temperatureC == null ? null : `${load.temperatureC} C`,
+      load.dangerousGoods ? `DG: ${load.dangerousGoodsClass}` : null
+    ].filter(Boolean).map(escapeHtml).join(' · ');
+  }
+
+  function loadWindows(load) {
+    const pickupEnd = load.pickupWindowEnd || load.pickupAt;
+    const deliveryStart = load.deliveryWindowStart || load.deliverBy;
+    return `Pickup ${new Date(load.pickupAt).toLocaleString()} to ${new Date(pickupEnd).toLocaleString()} · `
+      + `Delivery ${new Date(deliveryStart).toLocaleString()} to ${new Date(load.deliverBy).toLocaleString()}`;
+  }
+
   async function loadShipperData() {
     const [mine, offers] = await Promise.all([api('/api/backhaul/loads/mine'), api('/api/backhaul/offers/mine')]);
     byId('myLoads').innerHTML = `<h3>Your loads</h3>${mine.length ? mine.map(load =>
       `<div class="support-item"><strong>${escapeHtml(load.origin)} → ${escapeHtml(load.destination)}</strong>
-        <span>${escapeHtml(load.description)} · ${escapeHtml(load.status)} · pickup ${escapeHtml(new Date(load.pickupAt).toLocaleString())}</span></div>`
+        <span>${escapeHtml(load.description)} · ${escapeHtml(load.status)} · ${freightSummary(load)}</span>
+        <span>${escapeHtml(loadWindows(load))}</span>
+        ${load.rejectionReason ? `<span>Review reason: ${escapeHtml(load.rejectionReason)}</span>` : ''}</div>`
     ).join('') : '<p class="field-note">No backhaul loads posted yet.</p>'}`;
     byId('myOffers').innerHTML = `<h3>Offers</h3>${offers.length ? offers.map(offer => {
       const actions = offer.status === 'OFFERED'
@@ -40,12 +59,41 @@
   }
 
   async function loadDispatchData() {
-    const [openLoads, legs, floors, activeOffers] = await Promise.all([
-      api('/api/backhaul/loads'), api('/api/backhaul/empty-legs'),
+    const [pendingLoads, openLoads, legs, floors, activeOffers] = await Promise.all([
+      api('/api/backhaul/loads/review'), api('/api/backhaul/loads'), api('/api/backhaul/empty-legs'),
       api('/api/backhaul/rate-floors'), api('/api/backhaul/offers')
     ]);
     loads = openLoads;
     emptyLegs = legs;
+    byId('pendingReviews').innerHTML = pendingLoads.length ? pendingLoads.map(load =>
+      `<div class="support-item"><strong>${escapeHtml(load.origin)} → ${escapeHtml(load.destination)}</strong>
+        <span>${escapeHtml(load.description)} · ${freightSummary(load)}</span>
+        <span>${escapeHtml(loadWindows(load))}</span>
+        <button class="button button-primary" data-review-decision="APPROVE" data-review-load="${escapeHtml(load.id)}">Approve</button>
+        <button class="button button-quiet" data-review-decision="REJECT" data-review-load="${escapeHtml(load.id)}">Reject</button></div>`
+    ).join('') : '<p class="field-note">No loads are awaiting review.</p>';
+    byId('pendingReviews').querySelectorAll('[data-review-decision]').forEach(button => button.addEventListener('click', async () => {
+      const decision = button.dataset.reviewDecision;
+      let reason = null;
+      if (decision === 'REJECT') {
+        reason = window.prompt('Enter a reason for rejecting this load:');
+        if (reason === null) return;
+        if (!reason.trim()) {
+          setMessage('reviewMessage', 'A rejection reason is required.', 'error');
+          return;
+        }
+      }
+      try {
+        await api(`/api/backhaul/loads/${encodeURIComponent(button.dataset.reviewLoad)}/review`, {
+          method: 'POST', body: JSON.stringify({ decision, reason })
+        });
+        setMessage('reviewMessage', decision === 'APPROVE'
+          ? 'Load approved and added to matching.' : 'Load rejected; the shipper can see the reason.', 'success');
+        await loadDispatchData();
+      } catch (error) {
+        setMessage('reviewMessage', `Could not review load: ${error.message}`, 'error');
+      }
+    }));
     byId('offerLoad').innerHTML = loads.map(load =>
       `<option value="${escapeHtml(load.id)}">${escapeHtml(load.origin)} → ${escapeHtml(load.destination)} · ${escapeHtml(load.description)}</option>`
     ).join('');
@@ -55,7 +103,8 @@
     byId('offerForm').querySelector('button[type="submit"]').disabled = !loads.length || !emptyLegs.length;
     byId('matchingLoads').innerHTML = loads.length ? loads.map(load =>
       `<div class="support-item"><strong>${escapeHtml(load.origin)} → ${escapeHtml(load.destination)}</strong>
-        <span>${escapeHtml(load.description)} · ${escapeHtml(load.weightKg)} kg · $${escapeHtml(load.requestedRate)}</span>
+        <span>${escapeHtml(load.description)} · ${freightSummary(load)} · ${escapeHtml(load.weightKg)} kg · $${escapeHtml(load.requestedRate)}</span>
+        <span>${escapeHtml(loadWindows(load))}</span>
         <button class="button button-quiet" data-load-checks="${escapeHtml(load.id)}">Check history</button></div>`
     ).join('') : '<p class="field-note">No open backhaul loads.</p>';
     byId('rateFloorList').innerHTML = floors.length ? floors.map(floor =>
@@ -124,10 +173,22 @@
     byId('myOffers').hidden = identity.role !== 'CUSTOMER';
 
     if (canPostLoads) {
+      byId('loadDangerousGoods').addEventListener('change', event => {
+        const classField = byId('dangerousGoodsClassField');
+        classField.hidden = !event.target.checked;
+        byId('loadDangerousGoodsClass').required = event.target.checked;
+      });
       byId('loadForm').addEventListener('submit', async event => {
         event.preventDefault();
         const body = {
           description: byId('loadDescription').value.trim(),
+          freightType: byId('loadFreightType').value,
+          equipment: byId('loadEquipment').value,
+          temperatureC: byId('loadTemperature').value === '' ? null : Number(byId('loadTemperature').value),
+          palletCount: Number(byId('loadPalletCount').value),
+          dangerousGoods: byId('loadDangerousGoods').checked,
+          dangerousGoodsClass: byId('loadDangerousGoods').checked
+            ? byId('loadDangerousGoodsClass').value.trim() : null,
           origin: byId('loadOrigin').value.trim(),
           destination: byId('loadDestination').value.trim(),
           weightKg: Number(byId('loadWeight').value),
@@ -135,6 +196,8 @@
           widthCm: Number(byId('loadWidth').value),
           lengthCm: Number(byId('loadLength').value),
           pickupAt: new Date(byId('loadPickup').value).toISOString(),
+          pickupWindowEnd: new Date(byId('loadPickupWindowEnd').value).toISOString(),
+          deliveryWindowStart: new Date(byId('loadDeliveryWindowStart').value).toISOString(),
           deliverBy: new Date(byId('loadDeliverBy').value).toISOString(),
           requestedRate: Number(byId('loadRate').value),
           massAccurate: byId('attestMass').checked,
@@ -144,9 +207,10 @@
         };
         try {
           const created = await api('/api/backhaul/loads', { method: 'POST', body: JSON.stringify(body) });
-          setMessage('loadMessage', created.status === 'OPEN'
-            ? 'Load posted. Dispatch can now review offers.' : 'Load saved on hold because required CoR declarations were not confirmed.',
-          created.status === 'OPEN' ? 'success' : 'error');
+          const awaitingReview = created.status === 'PENDING_REVIEW';
+          setMessage('loadMessage', awaitingReview
+            ? 'Load submitted for dispatcher review.' : 'Load saved on hold because required CoR declarations were not confirmed.',
+          awaitingReview ? 'success' : 'error');
           if (identity.role === 'CUSTOMER') await loadShipperData();
           else await loadDispatchData();
         } catch (error) {

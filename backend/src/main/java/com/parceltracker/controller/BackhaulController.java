@@ -60,6 +60,12 @@ public class BackhaulController {
 
     public record LoadRequest(
             @NotBlank @Size(max = 500) String description,
+            @NotBlank @Size(max = 50) String freightType,
+            @NotBlank @Size(max = 50) String equipment,
+            @Digits(integer = 4, fraction = 2) BigDecimal temperatureC,
+            @NotNull @Positive Integer palletCount,
+            boolean dangerousGoods,
+            @Size(max = 100) String dangerousGoodsClass,
             @NotBlank @Size(max = 255) String origin,
             @NotBlank @Size(max = 255) String destination,
             @Positive @DecimalMax("1000000") double weightKg,
@@ -67,12 +73,18 @@ public class BackhaulController {
             @Positive @DecimalMax("1000000") double widthCm,
             @Positive @DecimalMax("1000000") double lengthCm,
             @NotNull Instant pickupAt,
+            @NotNull Instant pickupWindowEnd,
+            @NotNull Instant deliveryWindowStart,
             @NotNull Instant deliverBy,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal requestedRate,
             boolean massAccurate,
             boolean scheduleSafe,
             boolean primaryDutyAcknowledged,
             String shipperEmail) {}
+
+    public record ReviewRequest(
+            @NotBlank @Pattern(regexp = "APPROVE|REJECT") String decision,
+            @Size(max = 500) String reason) {}
 
     public record FatigueRequest(
             @Pattern(regexp = "STANDARD") String hoursOption,
@@ -157,6 +169,12 @@ public class BackhaulController {
                                                  Authentication authentication) {
         BackhaulLoad load = new BackhaulLoad();
         load.setDescription(request.description());
+        load.setFreightType(request.freightType());
+        load.setEquipment(request.equipment());
+        load.setTemperatureC(request.temperatureC());
+        load.setPalletCount(request.palletCount());
+        load.setDangerousGoods(request.dangerousGoods());
+        load.setDangerousGoodsClass(request.dangerousGoodsClass());
         load.setOrigin(request.origin());
         load.setDestination(request.destination());
         load.setWeightKg(request.weightKg());
@@ -164,6 +182,8 @@ public class BackhaulController {
         load.setWidthCm(request.widthCm());
         load.setLengthCm(request.lengthCm());
         load.setPickupAt(request.pickupAt());
+        load.setPickupWindowEnd(request.pickupWindowEnd());
+        load.setDeliveryWindowStart(request.deliveryWindowStart());
         load.setDeliverBy(request.deliverBy());
         load.setRequestedRate(request.requestedRate());
         load.setMassAccurate(request.massAccurate());
@@ -177,6 +197,19 @@ public class BackhaulController {
     @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
     public List<BackhaulLoad> openLoads() {
         return service.listOpenLoads();
+    }
+
+    @GetMapping("/loads/review")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
+    public List<BackhaulLoad> loadsForReview() {
+        return service.listLoadsForReview();
+    }
+
+    @PostMapping("/loads/{loadId}/review")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
+    public BackhaulLoad reviewLoad(@PathVariable String loadId, @Valid @RequestBody ReviewRequest request,
+                                   Authentication authentication) {
+        return service.reviewLoad(loadId, request.decision(), request.reason(), authentication.getName());
     }
 
     @GetMapping("/loads/mine")
