@@ -211,6 +211,14 @@
     byId('myOffers').hidden = identity.role !== 'CUSTOMER';
 
     if (canPostLoads) {
+      const temperatureField = byId('loadTemperature');
+      const updateTemperatureField = () => {
+        const refrigerated = byId('loadFreightType').value === 'Refrigerated';
+        temperatureField.disabled = !refrigerated;
+        if (!refrigerated) temperatureField.value = '';
+      };
+      byId('loadFreightType').addEventListener('change', updateTemperatureField);
+      updateTemperatureField();
       byId('loadDangerousGoods').addEventListener('change', event => {
         const classField = byId('dangerousGoodsClassField');
         classField.hidden = !event.target.checked;

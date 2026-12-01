@@ -445,3 +445,20 @@ a.button { text-decoration: none; display: inline-flex; align-items: center; jus
   .deck-options { grid-template-columns: 1fr; gap: 11px; }
   .dispatch-tools { padding-right: 14px; padding-left: 14px; }
 }
+
+.load-form { gap: 14px; }
+.load-form-section { min-width: 0; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 7px; }
+.load-form-section legend { padding: 0 7px; color: var(--navy); font-size: 13px; font-weight: 700; }
+.load-form-section > label { display: block; color: #536779; font-size: 11px; font-weight: 600; }
+.load-freight-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 12px; }
+.span-three { grid-column: span 3; }
+.field-grid-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.load-form-section .choice { display: flex; margin: 11px 0 0; }
+.load-form-section .choice strong { color: var(--ink); }
+.load-rate-field { max-width: 340px; }
+.load-form > .button { justify-self: start; min-height: 42px; }
+@media (max-width: 650px) {
+  .load-form-section { padding: 12px; }
+  .load-freight-grid, .field-grid-two { grid-template-columns: minmax(0, 1fr); }
+  .span-three { grid-column: auto; }
+}
