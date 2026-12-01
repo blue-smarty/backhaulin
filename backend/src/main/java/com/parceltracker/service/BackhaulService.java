@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
@@ -45,6 +46,15 @@ public class BackhaulService {
     private final CustomerAccountRepository customers;
 
     public record OfferCreationResult(BackhaulOffer offer, String result, List<String> reasons) {}
+
+    public record DispatchSuggestion(String loadId, String emptyLegId, String courierId,
+                                     String origin, String destination, BigDecimal requestedRate,
+                                     BigDecimal laneMinimumRate, BigDecimal suggestedRate,
+                                     Instant pickupAt, Instant availableAt, int score,
+                                     int rateFitScore, int operationalFitScore,
+                                     List<String> offerRequirements) {}
+
+    private record CandidateReadiness(BackhaulFatigueRecord fatigue) {}
 
     public BackhaulService(BackhaulTruckRepository trucks, BackhaulLoadRepository loads,
                            BackhaulEmptyLegRepository emptyLegs,
@@ -277,6 +287,45 @@ public class BackhaulService {
                 "AVAILABLE", Instant.now().minus(EMPTY_LEG_MAX_AGE));
     }
 
+    @Transactional(readOnly = true)
+    public List<DispatchSuggestion> dispatchSuggestions() {
+        Instant now = Instant.now();
+        List<BackhaulEmptyLeg> availableLegs =
+                emptyLegs.findByStatusAndAvailableAtAfterOrderByAvailableAtAsc(
+                        "AVAILABLE", now.minus(EMPTY_LEG_MAX_AGE));
+        List<DispatchSuggestion> suggestions = new ArrayList<>();
+
+        for (BackhaulLoad load : loads.findByStatusOrderByCreatedAtDesc("OPEN")) {
+            if (load.getPickupAt() == null || !load.getPickupAt().isAfter(now)
+                    || load.getRequestedRate() == null || load.getRequestedRate().signum() < 0) {
+                continue;
+            }
+            BackhaulLaneRate floor = laneRates.findById(laneKey(load.getOrigin(), load.getDestination()))
+                    .orElse(null);
+            if (floor == null || floor.getMinimumRate() == null) continue;
+
+            for (BackhaulEmptyLeg leg : availableLegs) {
+                CandidateReadiness readiness = suggestionReadiness(load, leg, floor, now);
+                if (readiness == null) continue;
+                BackhaulFatigueRecord fatigue = readiness.fatigue();
+                BigDecimal suggestedRate = load.getRequestedRate().max(floor.getMinimumRate());
+                int rateFit = rateFitScore(load.getRequestedRate(), floor.getMinimumRate());
+                int operationalFit = operationalFitScore(leg, fatigue, now);
+                suggestions.add(new DispatchSuggestion(load.getId(), leg.getId(), leg.getCourierId(),
+                        load.getOrigin(), load.getDestination(), load.getRequestedRate(),
+                        floor.getMinimumRate(), suggestedRate, load.getPickupAt(), leg.getAvailableAt(),
+                        rateFit + operationalFit, rateFit, operationalFit,
+                        List.of("Provide route-access evidence and a feasible planned/elapsed duration; "
+                                + "offer creation rechecks all constraints.")));
+            }
+        }
+        suggestions.sort(Comparator.comparingInt(DispatchSuggestion::score).reversed()
+                .thenComparing(DispatchSuggestion::pickupAt)
+                .thenComparing(DispatchSuggestion::loadId)
+                .thenComparing(DispatchSuggestion::emptyLegId));
+        return List.copyOf(suggestions);
+    }
+
     @Transactional
     public OfferCreationResult createOffer(String loadId, String emptyLegId, BigDecimal offeredRate,
                                           double plannedWorkHours, double expectedElapsedHours,
@@ -306,7 +355,7 @@ public class BackhaulService {
             if (load.getWidthCm() > truck.getMaxWidthCm()) reasons.add("Load exceeds the registered width envelope.");
             if (load.getLengthCm() > truck.getMaxLengthCm()) reasons.add("Load exceeds the registered length envelope.");
         }
-        if (fatigue == null || fatigue.getRecordedAt().isBefore(now.minus(FATIGUE_RECORD_MAX_AGE))) {
+        if (!fatigueIsCurrent(fatigue, now)) {
             reasons.add("A current driver work-diary availability record is required.");
         } else {
             if (!"STANDARD".equals(fatigue.getHoursOption())) {
@@ -594,12 +643,58 @@ public class BackhaulService {
     }
 
     private static boolean fatigueAllows(BackhaulFatigueRecord fatigue, BackhaulOffer offer, Instant now) {
-        return fatigue != null && "STANDARD".equals(fatigue.getHoursOption())
-                && !fatigue.getRecordedAt().isBefore(now.minus(FATIGUE_RECORD_MAX_AGE))
+        return fatigueIsCurrent(fatigue, now) && "STANDARD".equals(fatigue.getHoursOption())
                 && fatigue.isFitToDrive()
                 && offer.getPlannedWorkHours() <= fatigue.getAvailableWorkHours24h()
                 && offer.getPlannedWorkHours() <= fatigue.getAvailableWorkHours7d()
                 && offer.getPlannedWorkHours() <= fatigue.getHoursUntilRest();
+    }
+
+    private static boolean fatigueIsCurrent(BackhaulFatigueRecord fatigue, Instant now) {
+        return fatigue != null && fatigue.getRecordedAt() != null
+                && !fatigue.getRecordedAt().isBefore(now.minus(FATIGUE_RECORD_MAX_AGE));
+    }
+
+    private CandidateReadiness suggestionReadiness(BackhaulLoad load, BackhaulEmptyLeg leg,
+                                                    BackhaulLaneRate floor, Instant now) {
+        if (!"OPEN".equals(load.getStatus()) || !"AVAILABLE".equals(leg.getStatus())
+                || leg.getAvailableAt() == null
+                || leg.getAvailableAt().isBefore(now.minus(EMPTY_LEG_MAX_AGE))
+                || load.getPickupAt().isBefore(leg.getAvailableAt())
+                || !laneMatches(load, leg)) {
+            return null;
+        }
+        BackhaulTruck truck = trucks.findById(leg.getCourierId()).orElse(null);
+        if (truck == null || !truckFits(load, truck)) return null;
+        BackhaulFatigueRecord fatigue =
+                fatigueRecords.findFirstByCourierIdOrderByRecordedAtDesc(leg.getCourierId()).orElse(null);
+        boolean eligible = fatigueIsCurrent(fatigue, now)
+                && "STANDARD".equals(fatigue.getHoursOption()) && fatigue.isFitToDrive()
+                && fatigue.getAvailableWorkHours24h() > 0 && fatigue.getAvailableWorkHours24h() <= 12
+                && fatigue.getAvailableWorkHours7d() > 0 && fatigue.getAvailableWorkHours7d() <= 72
+                && fatigue.getHoursUntilRest() > 0
+                && floor.getMinimumRate() != null;
+        return eligible ? new CandidateReadiness(fatigue) : null;
+    }
+
+    private int rateFitScore(BigDecimal requestedRate, BigDecimal minimumRate) {
+        if (requestedRate.compareTo(minimumRate) >= 0) return 60;
+        if (minimumRate.signum() == 0) return 60;
+        return requestedRate.multiply(BigDecimal.valueOf(60))
+                .divide(minimumRate, 0, java.math.RoundingMode.HALF_UP).intValue();
+    }
+
+    private int operationalFitScore(BackhaulEmptyLeg leg, BackhaulFatigueRecord fatigue, Instant now) {
+        long legAgeSeconds = Math.max(0, Duration.between(leg.getAvailableAt(), now).getSeconds());
+        long fatigueAgeSeconds = Math.max(0, Duration.between(fatigue.getRecordedAt(), now).getSeconds());
+        double legFreshness = 1.0 - Math.min(1.0, (double) legAgeSeconds / EMPTY_LEG_MAX_AGE.getSeconds());
+        double fatigueFreshness = 1.0 - Math.min(1.0,
+                (double) fatigueAgeSeconds / FATIGUE_RECORD_MAX_AGE.getSeconds());
+        double availableWorkHours = Math.min(fatigue.getAvailableWorkHours24h(),
+                Math.min(fatigue.getAvailableWorkHours7d(), fatigue.getHoursUntilRest()));
+        int freshnessScore = (int) Math.round((legFreshness + fatigueFreshness) * 10);
+        int workMarginScore = (int) Math.round(Math.min(1.0, availableWorkHours / 12.0) * 20);
+        return freshnessScore + workMarginScore;
     }
 
     private static boolean truckFits(BackhaulLoad load, BackhaulTruck truck) {

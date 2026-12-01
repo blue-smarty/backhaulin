@@ -224,6 +224,12 @@ public class BackhaulController {
         return service.listEmptyLegs();
     }
 
+    @GetMapping("/offers/suggestions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
+    public List<BackhaulService.DispatchSuggestion> dispatchSuggestions() {
+        return service.dispatchSuggestions();
+    }
+
     @PostMapping("/empty-legs")
     @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
     public ResponseEntity<BackhaulEmptyLeg> createEmptyLeg(@Valid @RequestBody EmptyLegRequest request) {
