@@ -6,7 +6,22 @@ Backhaulin is a standalone backhaul planning application extracted from
 PostgreSQL database, and browser workspace. It does not connect to parcel-tracker,
 import its accounts or data, or automatically generate legs from deliveries.
 
-## Run locally with Docker Compose
+## Install with Docker Compose (Linux/macOS)
+
+Install Docker Desktop or Docker Engine with the Compose v2 plugin, start Docker,
+then run this from the repository root:
+
+```sh
+./install.sh
+```
+
+The installer checks Docker, generates a database password, prompts for the
+administrator credentials and application port, and creates a user-only `.env`
+file. It builds and starts the app and PostgreSQL in the background. An existing
+`.env` is preserved. Open `http://localhost:8080/` unless you selected another
+port. See the manual setup steps below to configure the environment yourself.
+
+## Run locally with Docker Compose (manual setup)
 
 Install Docker with the Compose plugin, then from the repository root:
 
