@@ -81,9 +81,12 @@ mvn spring-boot:run
 Open `http://localhost:8080/`. Shippers register on the sign-in page; the
 administrator creates driver and dispatcher accounts in the workspace.
 Drivers submit their fatigue availability. Administrators or dispatchers register
-active trucks, create empty legs, configure lane floors, post loads on behalf of
-registered shippers, and create offers. Shippers can post their own loads and
-accept, decline, or counter offers.
+active trucks, create empty legs, configure lane floors, review shipper-submitted
+loads, and create offers. Shippers provide freight type, equipment, temperature
+when applicable, unit count, dangerous-goods details, and pickup/delivery windows.
+Loads with all required shipper declarations enter dispatcher review and cannot
+be matched until approved; rejected loads retain a reason visible to the shipper.
+Shippers can accept, decline, or counter offers after approval.
 
 Empty legs are available immediately, have a manually entered origin and
 destination, and become ineligible after four hours. A driver can have only one

@@ -133,6 +133,13 @@ public class BackhaulService {
                 || !request.getDeliverBy().isAfter(request.getPickupAt())) {
             throw new IllegalArgumentException("Delivery deadline must be later than pickup time.");
         }
+        if (request.getPickupWindowEnd() == null || !request.getPickupWindowEnd().isAfter(request.getPickupAt())
+                || request.getPickupWindowEnd().isAfter(request.getDeliverBy())
+                || request.getDeliveryWindowStart() == null
+                || request.getDeliveryWindowStart().isBefore(request.getPickupAt())
+                || !request.getDeliverBy().isAfter(request.getDeliveryWindowStart())) {
+            throw new IllegalArgumentException("Pickup and delivery windows must have valid start and end times.");
+        }
         if (!request.getPickupAt().isAfter(now)) {
             throw new IllegalArgumentException("Pickup time must be in the future.");
         }
@@ -141,10 +148,26 @@ public class BackhaulService {
                 || request.getRequestedRate() == null || request.getRequestedRate().signum() < 0) {
             throw new IllegalArgumentException("Load mass, dimensions and requested rate must be valid positive values.");
         }
+        if (request.getFreightType() == null || request.getFreightType().isBlank()
+                || request.getEquipment() == null || request.getEquipment().isBlank()
+                || request.getPalletCount() == null || request.getPalletCount() <= 0) {
+            throw new IllegalArgumentException("Freight type, equipment and a positive pallet count are required.");
+        }
+        if (request.isDangerousGoods()
+                && (request.getDangerousGoodsClass() == null || request.getDangerousGoodsClass().isBlank())) {
+            throw new IllegalArgumentException("Dangerous goods class or UN number is required.");
+        }
         BackhaulLoad load = new BackhaulLoad();
         load.setId(UUID.randomUUID().toString());
         load.setShipperEmail(shipperEmail.toLowerCase(Locale.ROOT));
         load.setDescription(request.getDescription().trim());
+        load.setFreightType(request.getFreightType().trim());
+        load.setEquipment(request.getEquipment().trim());
+        load.setTemperatureC(request.getTemperatureC());
+        load.setPalletCount(request.getPalletCount());
+        load.setDangerousGoods(request.isDangerousGoods());
+        load.setDangerousGoodsClass(request.isDangerousGoods()
+                ? request.getDangerousGoodsClass().trim() : null);
         load.setOrigin(request.getOrigin().trim());
         load.setDestination(request.getDestination().trim());
         load.setWeightKg(request.getWeightKg());
@@ -152,23 +175,66 @@ public class BackhaulService {
         load.setWidthCm(request.getWidthCm());
         load.setLengthCm(request.getLengthCm());
         load.setPickupAt(request.getPickupAt());
+        load.setPickupWindowEnd(request.getPickupWindowEnd());
+        load.setDeliveryWindowStart(request.getDeliveryWindowStart());
         load.setDeliverBy(request.getDeliverBy());
         load.setRequestedRate(request.getRequestedRate());
         load.setMassAccurate(request.isMassAccurate());
         load.setScheduleSafe(request.isScheduleSafe());
         load.setPrimaryDutyAcknowledged(request.isPrimaryDutyAcknowledged());
-        load.setStatus(load.isMassAccurate() && load.isScheduleSafe() && load.isPrimaryDutyAcknowledged()
-                ? "OPEN" : "ON_HOLD");
+        boolean declarationsComplete = load.isMassAccurate() && load.isScheduleSafe()
+                && load.isPrimaryDutyAcknowledged();
+        load.setStatus(declarationsComplete ? "PENDING_REVIEW" : "ON_HOLD");
         load.setCreatedAt(now);
         load.setUpdatedAt(now);
         BackhaulLoad saved = loads.save(load);
-        if ("ON_HOLD".equals(saved.getStatus())) {
+        if (declarationsComplete) {
+            recordCheck(saved.getId(), null, null, shipperEmail, "REVIEW_PENDING",
+                    "Load is awaiting dispatcher review.",
+                    "freightType=" + saved.getFreightType() + ";equipment=" + saved.getEquipment()
+                            + ";dangerousGoods=" + saved.isDangerousGoods());
+        } else {
             recordCheck(saved.getId(), null, null, shipperEmail, "BLOCKED",
                     "One or more shipper CoR declarations were not confirmed.",
                     "massAccurate=" + saved.isMassAccurate() + ";scheduleSafe=" + saved.isScheduleSafe()
                             + ";primaryDutyAcknowledged=" + saved.isPrimaryDutyAcknowledged());
         }
         return saved;
+    }
+
+    public List<BackhaulLoad> listLoadsForReview() {
+        return loads.findByStatusOrderByCreatedAtDesc("PENDING_REVIEW");
+    }
+
+    @Transactional
+    public BackhaulLoad reviewLoad(String loadId, String decision, String reason, String reviewer) {
+        BackhaulLoad load = loads.findById(loadId)
+                .orElseThrow(() -> new NoSuchElementException("Backhaul load not found"));
+        if (!"PENDING_REVIEW".equals(load.getStatus())) {
+            throw new IllegalArgumentException("Only loads awaiting review can be approved or rejected.");
+        }
+        if ("APPROVE".equals(decision)) {
+            load.setStatus("OPEN");
+            load.setRejectionReason(null);
+            recordCheck(loadId, null, null, reviewer, "REVIEW_APPROVED",
+                    "Dispatcher approved the load for matching.", "loadId=" + loadId);
+        } else if ("REJECT".equals(decision)) {
+            if (reason == null || reason.isBlank()) {
+                throw new IllegalArgumentException("A rejection reason is required.");
+            }
+            if (reason.length() > 500) {
+                throw new IllegalArgumentException("Rejection reason must be 500 characters or fewer.");
+            }
+            String rejectionReason = reason.trim();
+            load.setStatus("REJECTED");
+            load.setRejectionReason(rejectionReason);
+            recordCheck(loadId, null, null, reviewer, "REVIEW_REJECTED", rejectionReason,
+                    "loadId=" + loadId);
+        } else {
+            throw new IllegalArgumentException("Review decision must be APPROVE or REJECT.");
+        }
+        load.setUpdatedAt(Instant.now());
+        return loads.save(load);
     }
 
     public List<BackhaulLoad> listOpenLoads() {
