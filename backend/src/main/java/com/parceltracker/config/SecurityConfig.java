@@ -35,7 +35,8 @@ public class SecurityConfig {
                 .headers(headers -> headers.frameOptions(frame -> frame.deny()))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/", "/login.html", "/backhaul.html", "/styles.css",
+                        .requestMatchers("/", "/login.html", "/shipper-login.html", "/admin-login.html",
+                                "/dispatcher-login.html", "/driver-login.html", "/backhaul.html", "/styles.css",
                                 "/common.js", "/auth.js", "/backhaul.js", "/api/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

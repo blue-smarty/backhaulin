@@ -4,10 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a43">
-  <title>Backhaulin — Sign in</title>
+  <title>Backhaulin — Choose a sign-in area</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/common.js" defer></script>
-  <script src="/auth.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -16,30 +15,40 @@
         <span class="brand-mark">B</span>
         <span>backhaulin</span>
       </a>
-      <div class="topbar-right"><span class="demo-tag">ACCOUNT</span></div>
+      <div class="topbar-right"><span class="demo-tag">SIGN IN</span></div>
     </header>
     <main class="auth-main">
-      <div class="panel auth-panel">
-        <div class="auth-tabs" role="tablist">
-          <button class="tab active" id="signInTab" role="tab" type="button" data-mode="signIn">Sign in</button>
-          <button class="tab" id="registerTab" role="tab" type="button" data-mode="register">Create account</button>
+      <div class="auth-panel">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1>Choose your sign-in area.</h1>
+        <p class="field-note">Select the portal that matches your Backhaulin account.</p>
+        <div class="landing-cards">
+          <section class="panel landing-card">
+            <p class="eyebrow">SHIPPERS</p>
+            <h2>Post and manage freight</h2>
+            <p class="field-note">Manage return freight and review dispatch offers.</p>
+            <a class="button button-primary" href="/shipper-login.html">Shipper sign in</a>
+            <a class="button button-quiet" href="/shipper-login.html?mode=register">Create a shipper account</a>
+          </section>
+          <section class="panel landing-card">
+            <p class="eyebrow">ADMINISTRATORS</p>
+            <h2>Manage operations</h2>
+            <p class="field-note">Access Backhaulin administration tools.</p>
+            <a class="button button-primary" href="/admin-login.html">Admin sign in</a>
+          </section>
+          <section class="panel landing-card">
+            <p class="eyebrow">DISPATCHERS</p>
+            <h2>Coordinate freight</h2>
+            <p class="field-note">Review loads and coordinate dispatch offers.</p>
+            <a class="button button-primary" href="/dispatcher-login.html">Dispatcher sign in</a>
+          </section>
+          <section class="panel landing-card">
+            <p class="eyebrow">DRIVERS</p>
+            <h2>Plan your availability</h2>
+            <p class="field-note">Review fatigue availability and eligible return loads.</p>
+            <a class="button button-primary" href="/driver-login.html">Driver sign in</a>
+          </section>
         </div>
-        <form id="signInForm" class="auth-form">
-          <p class="field-note">Customers, dispatchers and administrators all sign in here.</p>
-          <label>Email or username<input id="signInUsername" autocomplete="username" required></label>
-          <label>Password<input id="signInPassword" type="password" autocomplete="current-password" required></label>
-          <button id="signInButton" class="button button-primary full-button" type="submit">Sign in <span>→</span></button>
-        </form>
-        <form id="registerForm" class="auth-form" hidden>
-          <p class="field-note">Create a shipper account. Driver and dispatcher accounts are provisioned by an administrator.</p>
-          <label>Full name<input id="registerName" autocomplete="name" maxlength="100" required></label>
-          <label>Email<input id="registerEmail" type="email" autocomplete="email" maxlength="200" required></label>
-          <label>Password (12+ characters)<input id="registerPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
-          <label>Confirm password<input id="registerConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
-          <button id="registerButton" class="button button-primary full-button" type="submit">Create account <span>→</span></button>
-        </form>
-        <p id="authMessage" class="form-message" role="status"></p>
-        <p class="field-note">Couriers sign in here with their courier ID. Use HTTPS in production: credentials are sent with each request.</p>
       </div>
     </main>
     <footer><span>BACKHAULIN</span><span>Decision support only.</span></footer>
