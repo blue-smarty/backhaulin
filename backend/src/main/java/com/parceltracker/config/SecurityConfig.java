@@ -37,8 +37,11 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/", "/login.html", "/shipper-login.html", "/admin/login.html",
                                 "/dispatcher-login.html", "/driver-login.html", "/backhaul.html", "/styles.css",
+                                "/driver-register.html", "/driver-register.js",
+                                "/ocr/tesseract.min.js", "/ocr/worker.min.js", "/ocr/tesseract-core-lstm.wasm.js",
+                                "/ocr/tesseract-core-simd-lstm.wasm.js", "/ocr/eng.traineddata.gz",
                                 "/common.js", "/auth.js", "/backhaul.js", "/api/csrf").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/driver-applications").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/me", "/api/backhaul/**").authenticated()
                         .anyRequest().denyAll())

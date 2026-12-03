@@ -78,8 +78,24 @@ mvn test
 mvn spring-boot:run
 ```
 
-Open `http://localhost:8080/`. Shippers register on the sign-in page; the
-administrator creates driver and dispatcher accounts in the workspace.
+Open `http://localhost:8080/`. Shippers register on the sign-in page. Drivers
+can apply from the driver sign-in page; an administrator reviews applications
+in the workspace before an account can sign in. The administrator must
+independently verify each licence and notify the driver of the decision; the
+application does not send notifications. Copy the contact email before deciding:
+application details, including the licence number and contact email, are deleted
+on approval or rejection. The approved account retains only the driver ID and
+password hash. Administrators may also create driver and dispatcher accounts
+directly in the workspace.
+
+The optional licence-image OCR runs in the browser using locally served
+Tesseract.js assets. The image and raw recognized text are not uploaded or saved;
+only the reviewed form fields are submitted. OCR is not identity or licence
+verification, and manual entry is always available. To prepare OCR assets for a
+non-Docker installation, install Node.js and run `npm ci --ignore-scripts` and
+`npm run prepare-ocr` in `backend` before building or starting the application.
+Docker Compose prepares these assets during its build.
+
 Drivers submit their fatigue availability. Administrators or dispatchers register
 active trucks, create empty legs, configure lane floors, review shipper-submitted
 loads, and create offers. Shippers provide freight type, equipment, temperature

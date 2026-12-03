@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>Backhaulin — Driver registration</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/common.js" defer></script>
+  <script src="/ocr/tesseract.min.js" defer></script>
+  <script src="/driver-register.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/login.html" aria-label="Backhaulin home"><span class="brand-mark">B</span><span>backhaulin</span></a>
+      <div class="topbar-right"><span class="demo-tag">DRIVER REGISTRATION</span></div>
+    </header>
+    <main class="auth-main">
+      <div class="panel auth-panel">
+        <p class="eyebrow">DRIVER ACCOUNT</p>
+        <h1>Apply to drive.</h1>
+        <p class="field-note">An administrator must review and approve your application before you can sign in. They will contact you about the outcome.</p>
+        <form id="driverApplicationForm" class="auth-form">
+          <label>Choose a driver ID<input id="driverId" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9._-]{3,40}" required></label>
+          <label>Contact email<input id="driverEmail" type="email" autocomplete="email" maxlength="200" required></label>
+          <label>Password (12+ characters)<input id="driverPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+          <label>Confirm password<input id="driverConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+          <h2>Licence details</h2>
+          <p class="field-note">Optional: select a licence image to read text on this device. The image and raw OCR text are not uploaded or saved. OCR can be wrong and does not verify a licence; check every field before submitting.</p>
+          <label>Licence image (optional)<input id="licenceImage" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <button id="scanLicence" class="button button-secondary" type="button">Read licence image</button>
+          <p id="scanMessage" class="form-message" role="status" aria-live="polite"></p>
+          <label id="ocrTextLabel" hidden>Recognized text (only on this device; copy details as needed)
+            <textarea id="ocrText" rows="8" readonly></textarea>
+          </label>
+          <label>Name on licence<input id="licenceName" autocomplete="name" maxlength="100" required></label>
+          <label>Licence number<input id="licenceNumber" maxlength="100" required></label>
+          <label>Issuing state or territory
+            <select id="licenceState" required><option value="">Select state or territory</option><option>ACT</option><option>NSW</option><option>NT</option><option>QLD</option><option>SA</option><option>TAS</option><option>VIC</option><option>WA</option></select>
+          </label>
+          <label>Licence class<input id="licenceClass" maxlength="30" required></label>
+          <label>Licence expiry<input id="licenceExpiry" type="date" required></label>
+          <p class="field-note">Only the details above are submitted for review. They are deleted after approval or rejection. The administrator must independently verify your licence.</p>
+          <button id="submitDriverApplication" class="button button-primary full-button" type="submit">Submit application</button>
+        </form>
+        <p id="applicationMessage" class="form-message" role="status" aria-live="polite"></p>
+        <a class="field-note" href="/driver-login.html">Back to driver sign in</a>
+      </div>
+    </main>
+    <footer><span>BACKHAULIN · DRIVER PORTAL</span><span>Decision support only.</span></footer>
+  </div>
+</body>
+</html>

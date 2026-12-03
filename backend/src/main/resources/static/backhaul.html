@@ -168,6 +168,13 @@
             </form>
             <p id="accountMessage" class="form-message" role="status"></p>
           </details>
+          <details id="driverApplicationsAdmin" class="auto-dispatch" hidden>
+            <summary>Review driver applications</summary>
+            <p class="field-note">Independently verify the driver's licence before approval. Note the contact email before deciding: application details are deleted after approval or rejection. Contact the driver about the outcome; no automatic notification is sent.</p>
+            <button id="refreshDriverApplications" class="button button-quiet" type="button">Refresh applications</button>
+            <p id="driverApplicationsMessage" class="form-message" role="status"></p>
+            <div id="driverApplications" class="support-list"></div>
+          </details>
           <details class="auto-dispatch">
             <summary>Register or update a truck profile</summary>
             <form id="truckForm" class="settings-form">

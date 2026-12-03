@@ -53,6 +53,21 @@
       + `Delivery ${new Date(deliveryStart).toLocaleString()} to ${new Date(load.deliverBy).toLocaleString()}`;
   }
 
+  async function loadDriverApplications() {
+    const applications = await api('/api/admin/driver-applications');
+    byId('driverApplications').innerHTML = applications.length ? applications.map(application =>
+      `<div class="support-item">
+        <strong>${escapeHtml(application.licenceName)} · ${escapeHtml(application.courierId)}</strong>
+        <span>Contact: ${escapeHtml(application.email)}</span>
+        <span>Licence: ${escapeHtml(application.licenceNumber)} · ${escapeHtml(application.licenceState)}
+        · ${escapeHtml(application.licenceClass)} · expires ${escapeHtml(application.licenceExpiry)}</span>
+        <span>Submitted ${escapeHtml(new Date(application.submittedAt).toLocaleString())}</span>
+        <button class="button button-primary" type="button" data-driver-decision="APPROVE" data-driver-id="${escapeHtml(application.courierId)}">Approve</button>
+        <button class="button button-quiet" type="button" data-driver-decision="REJECT" data-driver-id="${escapeHtml(application.courierId)}">Reject</button>
+      </div>`
+    ).join('') : '<p class="field-note">No driver applications are awaiting review.</p>';
+  }
+
   async function loadShipperData() {
     const [mine, offers] = await Promise.all([api('/api/backhaul/loads/mine'), api('/api/backhaul/offers/mine')]);
     byId('myLoads').innerHTML = `<h3>Your loads</h3>${mine.length ? mine.map(load =>
@@ -345,6 +360,34 @@
         }
       });
       if (identity.role === 'ADMIN') {
+        byId('driverApplicationsAdmin').hidden = false;
+        const refreshApplications = async () => {
+          try {
+            await loadDriverApplications();
+          } catch (error) {
+            setMessage('driverApplicationsMessage', `Could not load driver applications: ${error.message}`, 'error');
+          }
+        };
+        byId('refreshDriverApplications').addEventListener('click', refreshApplications);
+        byId('driverApplications').addEventListener('click', async event => {
+          const button = event.target.closest('[data-driver-decision]');
+          if (!button) return;
+          const decision = button.dataset.driverDecision;
+          if (!window.confirm(`${decision === 'APPROVE' ? 'Approve' : 'Reject'} this application? The submitted details will be deleted and the driver will not be notified automatically.`)) return;
+          button.disabled = true;
+          try {
+            await api(`/api/admin/driver-applications/${encodeURIComponent(button.dataset.driverId)}/review`, {
+              method: 'POST', body: JSON.stringify({ decision })
+            });
+            setMessage('driverApplicationsMessage', `Application ${decision === 'APPROVE' ? 'approved' : 'rejected'}. Contact the driver about the outcome.`, 'success');
+            await refreshApplications();
+          } catch (error) {
+            setMessage('driverApplicationsMessage', `Could not review application: ${error.message}`, 'error');
+          } finally {
+            button.disabled = false;
+          }
+        });
+        await refreshApplications();
         byId('accountForm').addEventListener('submit', async event => {
           event.preventDefault();
           const role = byId('accountRole').value;

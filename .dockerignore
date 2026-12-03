@@ -1,3 +1,5 @@
 .git
 .env
 backend/target
+backend/node_modules
+backend/src/main/resources/static/ocr
