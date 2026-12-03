@@ -106,7 +106,10 @@ Shippers can accept, decline, or counter offers after approval.
 
 Signed-in users can choose a light or dark theme and a comfortable or compact
 workspace layout. These preferences are saved to the account and follow the user
-across devices.
+across devices. Administrators can also configure the shared brand name, logo,
+accent color, landing and workspace copy, footer message, and page width from the
+dispatch workspace. Required operational validation and safety declarations are
+not configurable.
 
 Administrators and dispatchers can preview ranked candidates with
 `GET /api/backhaul/offers/suggestions`. Results include a suggested rate at

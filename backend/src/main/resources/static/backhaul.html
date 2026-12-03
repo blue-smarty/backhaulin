@@ -49,8 +49,9 @@
       <section class="view active-view">
         <p id="pageMessage" class="form-message" role="alert"></p>
         <div class="section-heading">
-          <div><p id="workspaceEyebrow" class="eyebrow">BACKHAUL MARKETPLACE</p><h2 id="workspaceTitle">Turn empty legs into loaded returns.</h2></div>
+          <div><p id="workspaceEyebrow" class="eyebrow">BACKHAUL MARKETPLACE</p><h2 id="workspaceTitle" data-site-text="workspaceHeading">Turn empty legs into loaded returns.</h2></div>
         </div>
+        <p class="workspace-copy" data-site-text="workspaceCopy">Plan and coordinate return freight.</p>
         <p class="demo-warning"><strong>Decision support only.</strong> Automated checks do not certify legal compliance or road access. Verify the proposed route with the NHVR Journey Planner/permit process and confirm fatigue records against the driver's approved work diary. Every party retains its Chain of Responsibility duties.</p>
 
         <section id="shipperPanel" class="panel" hidden>
@@ -201,6 +202,31 @@
             <p id="driverApplicationsMessage" class="form-message" role="status"></p>
             <div id="driverApplications" class="support-list"></div>
           </details>
+          <details id="siteCustomizationAdmin" class="auto-dispatch" hidden>
+            <summary>Customize site branding, copy, and layout</summary>
+            <p class="field-note">These settings apply to all users. Required safety declarations and operational validation stay fixed.</p>
+            <form id="siteConfigurationForm" class="settings-form">
+              <div class="field-grid">
+                <label>Brand name<input id="siteBrandName" maxlength="80" required></label>
+                <label>Logo image URL (optional)<input id="siteLogoUrl" type="url" maxlength="2048" placeholder="https://example.com/logo.png"></label>
+                <label>Accent color<input id="siteAccentColor" type="color" required></label>
+                <label>Landing page heading<input id="siteLandingHeading" maxlength="160" required></label>
+                <label class="span-two">Landing page description<input id="siteLandingCopy" maxlength="400" required></label>
+                <label>Workspace heading<input id="siteWorkspaceHeading" maxlength="160" required></label>
+                <label>Workspace description<input id="siteWorkspaceCopy" maxlength="400" required></label>
+                <label>Footer message<input id="siteFooterMessage" maxlength="200" required></label>
+                <label>Page width
+                  <select id="siteLayoutWidth">
+                    <option value="standard">Standard</option>
+                    <option value="wide">Wide</option>
+                    <option value="narrow">Narrow</option>
+                  </select>
+                </label>
+              </div>
+              <button class="button button-secondary" type="submit">Save site settings</button>
+            </form>
+            <p id="siteConfigurationMessage" class="form-message" role="status"></p>
+          </details>
           <details class="auto-dispatch">
             <summary>Register or update a truck profile</summary>
             <form id="truckForm" class="settings-form">
@@ -270,7 +296,7 @@
         </section>
       </section>
     </main>
-    <footer><span>BACKHAULIN</span><span>Compliance checks are decision support only.</span></footer>
+    <footer><span>BACKHAULIN</span><span class="site-footer-message" data-site-text="footerMessage">Compliance checks are decision support only.</span></footer>
   </div>
 </body>
 </html>

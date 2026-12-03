@@ -213,9 +213,25 @@
     document.body.classList.toggle('compact-workspace', preferences.layout === 'compact');
   }
 
+  function populateSiteConfiguration(configuration) {
+    const values = {
+      siteBrandName: configuration.brandName,
+      siteLogoUrl: configuration.logoUrl,
+      siteAccentColor: configuration.accentColor,
+      siteLandingHeading: configuration.landingHeading,
+      siteLandingCopy: configuration.landingCopy,
+      siteWorkspaceHeading: configuration.workspaceHeading,
+      siteWorkspaceCopy: configuration.workspaceCopy,
+      siteFooterMessage: configuration.footerMessage,
+      siteLayoutWidth: configuration.layoutWidth
+    };
+    Object.entries(values).forEach(([id, value]) => { byId(id).value = value; });
+  }
+
   async function init() {
     identity = await requireRole(['ADMIN', 'DISPATCHER', 'CUSTOMER', 'COURIER']);
     if (!identity) return;
+    const siteConfiguration = await window.siteConfigurationReady;
     let preferences = { theme: 'light', layout: 'comfortable' };
     try {
       preferences = await api('/api/preferences');
@@ -256,7 +272,7 @@
     byId('dispatchPanel').hidden = !['ADMIN', 'DISPATCHER'].includes(identity.role);
     if (['ADMIN', 'DISPATCHER'].includes(identity.role)) {
       byId('workspaceEyebrow').textContent = 'DISPATCH MATCHING';
-      byId('workspaceTitle').textContent = 'Visual Deck Builder';
+      byId('workspaceTitle').textContent = siteConfiguration?.workspaceHeading || 'Visual Deck Builder';
     }
     byId('loadShipperEmailField').hidden = identity.role === 'CUSTOMER';
     byId('myLoads').hidden = identity.role !== 'CUSTOMER';
@@ -398,6 +414,40 @@
       });
       if (identity.role === 'ADMIN') {
         byId('driverApplicationsAdmin').hidden = false;
+        byId('siteCustomizationAdmin').hidden = false;
+        if (siteConfiguration) {
+          populateSiteConfiguration(siteConfiguration);
+        } else {
+          setMessage('siteConfigurationMessage', 'Could not load site settings. Check the server and reload this page.', 'error');
+        }
+        byId('siteConfigurationForm').addEventListener('submit', async event => {
+          event.preventDefault();
+          const button = event.currentTarget.querySelector('button[type="submit"]');
+          button.disabled = true;
+          try {
+            const updated = await api('/api/site-config', {
+              method: 'PUT',
+              body: JSON.stringify({
+                brandName: byId('siteBrandName').value.trim(),
+                logoUrl: byId('siteLogoUrl').value.trim(),
+                accentColor: byId('siteAccentColor').value,
+                landingHeading: byId('siteLandingHeading').value.trim(),
+                landingCopy: byId('siteLandingCopy').value.trim(),
+                workspaceHeading: byId('siteWorkspaceHeading').value.trim(),
+                workspaceCopy: byId('siteWorkspaceCopy').value.trim(),
+                footerMessage: byId('siteFooterMessage').value.trim(),
+                layoutWidth: byId('siteLayoutWidth').value
+              })
+            });
+            window.applySiteConfiguration(updated);
+            byId('workspaceTitle').textContent = updated.workspaceHeading;
+            setMessage('siteConfigurationMessage', 'Site settings saved for all users.', 'success');
+          } catch (error) {
+            setMessage('siteConfigurationMessage', `Could not save site settings: ${error.message}`, 'error');
+          } finally {
+            button.disabled = false;
+          }
+        });
         const refreshApplications = async () => {
           try {
             await loadDriverApplications();
