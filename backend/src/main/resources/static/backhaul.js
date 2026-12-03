@@ -213,10 +213,41 @@
     if (!identity) return;
     byId('accountName').textContent = identity.name || identity.username;
     byId('signOutButton').addEventListener('click', signOut);
+
+    document.querySelector('.decision-notice button').addEventListener('click', event => {
+      const notice = event.currentTarget.closest('.decision-notice');
+      const open = notice.classList.toggle('open');
+      event.currentTarget.setAttribute('aria-expanded', String(open));
+    });
+
+    const tabs = document.querySelectorAll('[data-workspace-tab]');
+    const setWorkspaceTab = tabName => {
+      tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.workspaceTab === tabName));
+      const shipper = byId('shipperPanel');
+      const dispatch = byId('dispatchPanel');
+      if (tabName === 'post') {
+        shipper.hidden = false;
+        dispatch.hidden = true;
+      } else if (tabName === 'desk') {
+        shipper.hidden = true;
+        dispatch.hidden = false;
+        const tools = dispatch.querySelector('.dispatch-tools');
+        if (tools) tools.open = true;
+      } else {
+        shipper.hidden = true;
+        dispatch.hidden = false;
+        const tools = dispatch.querySelector('.dispatch-tools');
+        if (tools) tools.open = false;
+      }
+    };
+    tabs.forEach(tab => tab.addEventListener('click', () => setWorkspaceTab(tab.dataset.workspaceTab)));
     const canPostLoads = ['ADMIN', 'DISPATCHER', 'CUSTOMER'].includes(identity.role);
     byId('shipperPanel').hidden = !canPostLoads;
     byId('driverPanel').hidden = identity.role !== 'COURIER';
     byId('dispatchPanel').hidden = !['ADMIN', 'DISPATCHER'].includes(identity.role);
+    setWorkspaceTab(['ADMIN', 'DISPATCHER'].includes(identity.role)
+      ? 'deck'
+      : canPostLoads ? 'post' : 'deck');
     if (['ADMIN', 'DISPATCHER'].includes(identity.role)) {
       byId('workspaceEyebrow').textContent = 'DISPATCH MATCHING';
       byId('workspaceTitle').textContent = 'Visual Deck Builder';
