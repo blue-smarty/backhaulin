@@ -16,9 +16,35 @@
       <div class="topbar-right">
         <span class="demo-tag">BACKHAUL</span>
         <span class="account-chip">Signed in as <strong id="accountName">…</strong></span>
+        <button id="preferencesButton" class="button button-quiet" type="button">Customize</button>
         <button id="signOutButton" class="button button-quiet" type="button">Sign out</button>
       </div>
     </header>
+    <dialog id="preferencesDialog" class="preferences-dialog" aria-labelledby="preferencesTitle">
+      <form id="preferencesForm" class="settings-form">
+        <div class="panel-heading">
+          <div><p class="eyebrow">YOUR WORKSPACE</p><h3 id="preferencesTitle">Customize your app</h3></div>
+          <button id="closePreferences" class="button button-quiet" type="button" aria-label="Close settings">×</button>
+        </div>
+        <label>Appearance
+          <select id="preferenceTheme">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <label>Dashboard layout
+          <select id="preferenceLayout">
+            <option value="comfortable">Comfortable</option>
+            <option value="compact">Compact</option>
+          </select>
+          <span class="field-note">Compact layout reduces spacing across workspace panels.</span>
+        </label>
+        <div class="settings-actions">
+          <button class="button button-primary" type="submit">Save preferences</button>
+          <p id="preferencesMessage" class="form-message" role="status"></p>
+        </div>
+      </form>
+    </dialog>
     <main>
       <section class="view active-view">
         <p id="pageMessage" class="form-message" role="alert"></p>

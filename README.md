@@ -104,6 +104,10 @@ Loads with all required shipper declarations enter dispatcher review and cannot
 be matched until approved; rejected loads retain a reason visible to the shipper.
 Shippers can accept, decline, or counter offers after approval.
 
+Signed-in users can choose a light or dark theme and a comfortable or compact
+workspace layout. These preferences are saved to the account and follow the user
+across devices.
+
 Administrators and dispatchers can preview ranked candidates with
 `GET /api/backhaul/offers/suggestions`. Results include a suggested rate at
 least equal to both the shipper's requested rate and the configured lane floor.

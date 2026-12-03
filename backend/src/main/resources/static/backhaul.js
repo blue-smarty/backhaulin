@@ -208,11 +208,48 @@
     }));
   }
 
+  function applyPreferences(preferences) {
+    document.documentElement.dataset.theme = preferences.theme;
+    document.body.classList.toggle('compact-workspace', preferences.layout === 'compact');
+  }
+
   async function init() {
     identity = await requireRole(['ADMIN', 'DISPATCHER', 'CUSTOMER', 'COURIER']);
     if (!identity) return;
+    let preferences = { theme: 'light', layout: 'comfortable' };
+    try {
+      preferences = await api('/api/preferences');
+    } catch (error) {
+      setMessage('pageMessage', `Could not load preferences: ${error.message}`, 'error');
+    }
+    byId('preferenceTheme').value = preferences.theme;
+    byId('preferenceLayout').value = preferences.layout;
+    applyPreferences(preferences);
     byId('accountName').textContent = identity.name || identity.username;
     byId('signOutButton').addEventListener('click', signOut);
+    const preferencesDialog = byId('preferencesDialog');
+    byId('preferencesButton').addEventListener('click', () => preferencesDialog.showModal());
+    byId('closePreferences').addEventListener('click', () => preferencesDialog.close());
+    byId('preferencesForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const saveButton = event.currentTarget.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
+      try {
+        const saved = await api('/api/preferences', {
+          method: 'PUT',
+          body: JSON.stringify({
+            theme: byId('preferenceTheme').value,
+            layout: byId('preferenceLayout').value
+          })
+        });
+        applyPreferences(saved);
+        setMessage('preferencesMessage', 'Preferences saved to your account.', 'success');
+      } catch (error) {
+        setMessage('preferencesMessage', `Could not save preferences: ${error.message}`, 'error');
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
     const canPostLoads = ['ADMIN', 'DISPATCHER', 'CUSTOMER'].includes(identity.role);
     byId('shipperPanel').hidden = !canPostLoads;
     byId('driverPanel').hidden = identity.role !== 'COURIER';

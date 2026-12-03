@@ -43,7 +43,8 @@ public class SecurityConfig {
                                 "/common.js", "/auth.js", "/backhaul.js", "/api/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/driver-applications").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/auth/me", "/api/backhaul/**").authenticated()
+                        .requestMatchers("/api/auth/me", "/api/backhaul/**", "/api/preferences", "/api/preferences/**")
+                        .authenticated()
                         .anyRequest().denyAll())
                 .httpBasic(Customizer.withDefaults())
                 .build();
