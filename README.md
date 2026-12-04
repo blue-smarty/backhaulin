@@ -111,6 +111,14 @@ accent color, landing and workspace copy, footer message, and page width from th
 dispatch workspace. Required operational validation and safety declarations are
 not configurable.
 
+## Mobile app
+
+An Expo-based Android and iOS app is available in [`mobile/`](mobile/). It
+connects to the same Backhaulin server and supports shipper load and offer
+management, dispatcher load review, and driver fatigue availability. See
+[`mobile/README.md`](mobile/README.md) for device setup and server connection
+instructions.
+
 Administrators and dispatchers can preview ranked candidates with
 `GET /api/backhaul/offers/suggestions`. Results include a suggested rate at
 least equal to both the shipper's requested rate and the configured lane floor.
