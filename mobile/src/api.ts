@@ -32,7 +32,20 @@ export class BackhaulinApi {
   }
 
   async getIdentity(): Promise<Identity> {
-    return this.request('/api/auth/me');
+    const identity = await this.request<unknown>('/api/auth/me');
+    if (typeof identity !== 'object' || identity === null
+      || !('username' in identity) || typeof identity.username !== 'string' || !identity.username.trim()
+      || !('name' in identity) || typeof identity.name !== 'string'
+      || !('role' in identity)
+      || (identity.role !== 'ADMIN' && identity.role !== 'DISPATCHER'
+        && identity.role !== 'CUSTOMER' && identity.role !== 'COURIER')) {
+      throw new ApiError('The server returned an invalid account response. Check that the server address points to a compatible Backhaulin server.');
+    }
+    return {
+      username: identity.username,
+      name: identity.name,
+      role: identity.role,
+    };
   }
 
   async registerShipper(name: string, email: string, password: string): Promise<void> {
