@@ -9,6 +9,8 @@ import com.parceltracker.model.BackhaulComplianceCheck;
 import com.parceltracker.model.BackhaulLaneRate;
 import com.parceltracker.model.BackhaulLaneRateHistory;
 import com.parceltracker.service.BackhaulService;
+import com.parceltracker.service.BackhaulOfferService;
+import com.parceltracker.service.DispatchSuggestionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -40,9 +42,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/backhaul")
 public class BackhaulController {
     private final BackhaulService service;
+    private final BackhaulOfferService offerService;
+    private final DispatchSuggestionService suggestionService;
 
-    public BackhaulController(BackhaulService service) {
+    public BackhaulController(BackhaulService service, BackhaulOfferService offerService,
+                              DispatchSuggestionService suggestionService) {
         this.service = service;
+        this.offerService = offerService;
+        this.suggestionService = suggestionService;
     }
 
     public record TruckRequest(
@@ -226,8 +233,8 @@ public class BackhaulController {
 
     @GetMapping("/offers/suggestions")
     @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
-    public List<BackhaulService.DispatchSuggestion> dispatchSuggestions() {
-        return service.dispatchSuggestions();
+    public List<DispatchSuggestionService.DispatchSuggestion> dispatchSuggestions() {
+        return suggestionService.dispatchSuggestions();
     }
 
     @PostMapping("/empty-legs")
@@ -253,9 +260,9 @@ public class BackhaulController {
 
     @PostMapping("/offers")
     @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
-    public BackhaulService.OfferCreationResult createOffer(@Valid @RequestBody OfferRequest request,
-                                                           Authentication authentication) {
-        return service.createOffer(request.loadId(), request.emptyLegId(), request.offeredRate(),
+    public BackhaulOfferService.OfferCreationResult createOffer(@Valid @RequestBody OfferRequest request,
+                                                                 Authentication authentication) {
+        return offerService.createOffer(request.loadId(), request.emptyLegId(), request.offeredRate(),
                 request.plannedWorkHours(), request.expectedElapsedHours(),
                 request.routeAccessReference(), request.expiresAt(),
                 authentication.getName());
@@ -264,20 +271,20 @@ public class BackhaulController {
     @GetMapping("/offers")
     @PreAuthorize("hasAnyRole('ADMIN', 'DISPATCHER')")
     public List<BackhaulOffer> activeOffers() {
-        return service.listActiveOffers();
+        return offerService.listActiveOffers();
     }
 
     @GetMapping("/offers/mine")
     @PreAuthorize("hasRole('CUSTOMER')")
     public List<BackhaulOffer> myOffers(Authentication authentication) {
-        return service.offersForShipper(authentication.getName());
+        return offerService.offersForShipper(authentication.getName());
     }
 
     @PostMapping("/offers/{offerId}/decision")
     @PreAuthorize("hasRole('CUSTOMER')")
     public BackhaulOffer decide(@PathVariable String offerId, @Valid @RequestBody DecisionRequest request,
                                 Authentication authentication) {
-        return service.decideOffer(offerId, authentication.getName(), request.decision(), request.counterRate());
+        return offerService.decideOffer(offerId, authentication.getName(), request.decision(), request.counterRate());
     }
 
     @PostMapping("/offers/{offerId}/counter-decision")
@@ -285,7 +292,7 @@ public class BackhaulController {
     public BackhaulOffer decideCounter(@PathVariable String offerId,
                                        @Valid @RequestBody CounterDecisionRequest request,
                                        Authentication authentication) {
-        return service.respondToCounter(offerId, request.decision(), authentication.getName());
+        return offerService.respondToCounter(offerId, request.decision(), authentication.getName());
     }
 
     @GetMapping("/loads/{loadId}/checks")
