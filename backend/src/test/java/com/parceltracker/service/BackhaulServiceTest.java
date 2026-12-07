@@ -48,7 +48,11 @@ class BackhaulServiceTest {
     private final CourierAccountRepository couriers = mock(CourierAccountRepository.class);
     private final CustomerAccountRepository customers = mock(CustomerAccountRepository.class);
     private final BackhaulService service = new BackhaulService(trucks, loads, emptyLegs, fatigueRecords,
-            offers, checks, laneRates, laneRateHistory, couriers, customers);
+            checks, laneRates, laneRateHistory, couriers, customers);
+    private final BackhaulOfferService offerService = new BackhaulOfferService(loads, emptyLegs, trucks,
+            fatigueRecords, laneRates, offers, checks);
+    private final DispatchSuggestionService suggestionService = new DispatchSuggestionService(
+            loads, emptyLegs, laneRates, trucks, fatigueRecords);
 
     @Test
     void createsManualLegAndExpiresPriorStaleLeg() {
@@ -92,7 +96,7 @@ class BackhaulServiceTest {
         when(laneRates.findById("brisbane|canberra")).thenReturn(Optional.of(laneRate("brisbane|canberra", "500.00")));
         when(offers.save(any(BackhaulOffer.class))).thenAnswer(call -> call.getArgument(0));
 
-        var result = service.createOffer("load-1", "leg-1", new BigDecimal("600.00"), 1.0, 1.5,
+        var result = offerService.createOffer("load-1", "leg-1", new BigDecimal("600.00"), 1.0, 1.5,
                 "route-ref", now.plusSeconds(1800), "dispatcher");
         assertEquals("CHECKS_PASSED", result.result());
         assertTrue(result.offer() != null);
@@ -117,7 +121,7 @@ class BackhaulServiceTest {
         when(fatigueRecords.findFirstByCourierIdOrderByRecordedAtDesc("courier-1"))
                 .thenReturn(Optional.of(fatigue(now)));
 
-        List<BackhaulService.DispatchSuggestion> suggestions = service.dispatchSuggestions();
+        List<DispatchSuggestionService.DispatchSuggestion> suggestions = suggestionService.dispatchSuggestions();
 
         assertEquals(2, suggestions.size());
         assertEquals("load-better-fit", suggestions.get(0).loadId());
@@ -153,7 +157,7 @@ class BackhaulServiceTest {
         when(fatigueRecords.findFirstByCourierIdOrderByRecordedAtDesc("courier-3"))
                 .thenReturn(Optional.of(expiredFatigue));
 
-        assertTrue(service.dispatchSuggestions().isEmpty());
+        assertTrue(suggestionService.dispatchSuggestions().isEmpty());
         verifyNoInteractions(offers, checks);
     }
 
@@ -173,7 +177,7 @@ class BackhaulServiceTest {
         when(offers.save(any(BackhaulOffer.class))).thenAnswer(call -> call.getArgument(0));
         when(checks.save(any(BackhaulComplianceCheck.class))).thenAnswer(call -> call.getArgument(0));
 
-        var result = service.createOffer("load-1", "leg-1", new BigDecimal("600.00"), 1.0, 1.5,
+        var result = offerService.createOffer("load-1", "leg-1", new BigDecimal("600.00"), 1.0, 1.5,
                 "NHVR-JP-REF-123", now.plusSeconds(1800), "dispatcher");
 
         assertEquals("CHECKS_PASSED", result.result());
@@ -198,7 +202,7 @@ class BackhaulServiceTest {
         when(laneRates.findById("brisbane|canberra")).thenReturn(Optional.of(laneRate("brisbane|canberra", "500.00")));
         when(checks.save(any(BackhaulComplianceCheck.class))).thenAnswer(call -> call.getArgument(0));
 
-        var result = service.createOffer("load-1", "leg-1", new BigDecimal("600.00"), 1.0, 1.5,
+        var result = offerService.createOffer("load-1", "leg-1", new BigDecimal("600.00"), 1.0, 1.5,
                 "NHVR-JP-REF-123", now.plusSeconds(1800), "dispatcher");
 
         assertEquals("BLOCKED", result.result());
