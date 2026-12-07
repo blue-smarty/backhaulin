@@ -103,13 +103,16 @@ when applicable, unit count, dangerous-goods details, and pickup/delivery window
 Loads with all required shipper declarations enter dispatcher review and cannot
 be matched until approved; rejected loads retain a reason visible to the shipper.
 Shippers can accept, decline, or counter offers after approval.
+The dispatcher workspace shows loads awaiting review and active offers, with
+waiting times calculated on refresh. Counteroffers are listed first; driver
+applications and loads awaiting review are ordered oldest first.
 
 Signed-in users can choose a light or dark theme and a comfortable or compact
 workspace layout. These preferences are saved to the account and follow the user
-across devices. Administrators can also configure the shared brand name, logo,
-accent color, landing and workspace copy, footer message, and page width from the
-dispatch workspace. Required operational validation and safety declarations are
-not configurable.
+across devices. Required operational validation and safety declarations are
+not configurable. Previously saved site branding settings are no longer applied;
+the existing database table is retained for installations upgrading from an
+earlier release.
 
 Administrators and dispatchers can preview ranked candidates with
 `GET /api/backhaul/offers/suggestions`. Results include a suggested rate at

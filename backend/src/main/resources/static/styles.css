@@ -33,12 +33,9 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Ari
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 .shell { max-width: 1440px; margin: auto; padding: 0 54px; }
-:root[data-layout-width="wide"] .shell { max-width: 1680px; }
-:root[data-layout-width="narrow"] .shell { max-width: 1120px; }
 .topbar { height: 74px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
 .brand { display: flex; gap: 10px; align-items: center; color: var(--navy); font: 800 17px Arial, sans-serif; letter-spacing: -.6px; text-decoration: none; }
 .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; color: white; border-radius: 9px; background: var(--teal); font-size: 16px; }
-.brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
 .workspace-copy { margin: -12px 0 18px; color: var(--muted); }
 .brand-light { color: var(--teal); }
 .topbar-right { display: flex; align-items: center; gap: 25px; }

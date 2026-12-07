@@ -7,6 +7,16 @@
   let selectedTruckId = '';
   const deckSlots = Array.from({ length: 22 }, (_, index) => index < 16);
 
+  function waitingTime(timestamp) {
+    const time = Date.parse(timestamp);
+    if (!Number.isFinite(time)) return 'Waiting time unavailable';
+    const minutes = Math.max(0, Math.floor((Date.now() - time) / 60000));
+    if (minutes < 60) return `Waiting ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Waiting ${hours} hr ${minutes % 60} min`;
+    return `Waiting ${Math.floor(hours / 24)} d ${hours % 24} hr`;
+  }
+
   function renderDeckBuilder() {
     const activeTrucks = trucks.filter(truck => truck.active);
     if (!activeTrucks.some(truck => truck.courierId === selectedTruckId)) {
@@ -55,13 +65,14 @@
 
   async function loadDriverApplications() {
     const applications = await api('/api/admin/driver-applications');
-    byId('driverApplications').innerHTML = applications.length ? applications.map(application =>
+    byId('driverApplications').innerHTML = applications.length ? applications
+      .sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt)).map(application =>
       `<div class="support-item">
         <strong>${escapeHtml(application.licenceName)} · ${escapeHtml(application.courierId)}</strong>
         <span>Contact: ${escapeHtml(application.email)}</span>
         <span>Licence: ${escapeHtml(application.licenceNumber)} · ${escapeHtml(application.licenceState)}
         · ${escapeHtml(application.licenceClass)} · expires ${escapeHtml(application.licenceExpiry)}</span>
-        <span>Submitted ${escapeHtml(new Date(application.submittedAt).toLocaleString())}</span>
+        <span>Submitted ${escapeHtml(new Date(application.submittedAt).toLocaleString())} · ${escapeHtml(waitingTime(application.submittedAt))}</span>
         <button class="button button-primary" type="button" data-driver-decision="APPROVE" data-driver-id="${escapeHtml(application.courierId)}">Approve</button>
         <button class="button button-quiet" type="button" data-driver-decision="REJECT" data-driver-id="${escapeHtml(application.courierId)}">Reject</button>
       </div>`
@@ -114,9 +125,11 @@
     emptyLegs = legs;
     trucks = truckProfiles;
     renderDeckBuilder();
-    byId('pendingReviews').innerHTML = pendingLoads.length ? pendingLoads.map(load =>
+    byId('pendingReviews').innerHTML = pendingLoads.length ? pendingLoads
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map(load =>
       `<div class="support-item"><strong>${escapeHtml(load.origin)} → ${escapeHtml(load.destination)}</strong>
         <span>${escapeHtml(load.description)} · ${freightSummary(load)}</span>
+        <span>${escapeHtml(waitingTime(load.createdAt))}</span>
         <span>${escapeHtml(loadWindows(load))}</span>
         <button class="button button-primary" data-review-decision="APPROVE" data-review-load="${escapeHtml(load.id)}">Approve</button>
         <button class="button button-quiet" data-review-decision="REJECT" data-review-load="${escapeHtml(load.id)}">Reject</button></div>`
@@ -185,11 +198,17 @@
         byId('auditDetails').textContent = `Could not load compliance history: ${error.message}`;
       }
     }));
-    byId('activeOffers').innerHTML = activeOffers.length ? activeOffers.map(offer => {
+    byId('activeOffers').innerHTML = activeOffers.length ? activeOffers
+      .sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'COUNTERED' ? -1 : 1;
+        return Date.parse(a.status === 'COUNTERED' ? a.decidedAt : a.createdAt)
+          - Date.parse(b.status === 'COUNTERED' ? b.decidedAt : b.createdAt);
+      }).map(offer => {
       const actions = offer.status === 'COUNTERED'
         ? `<button class="button button-primary" data-counter-decision="ACCEPT" data-id="${escapeHtml(offer.id)}">Accept counter</button>
            <button class="button button-quiet" data-counter-decision="DECLINE" data-id="${escapeHtml(offer.id)}">Decline counter</button>` : '';
       return `<div class="support-item"><strong>${escapeHtml(offer.status)} · $${escapeHtml(offer.offeredRate)}</strong>
+        <span>${offer.status === 'COUNTERED' ? 'Awaiting dispatcher' : 'Awaiting shipper'} · ${escapeHtml(waitingTime(offer.status === 'COUNTERED' ? offer.decidedAt : offer.createdAt))}</span>
         <span>Offer ${escapeHtml(offer.id)} · expires ${escapeHtml(new Date(offer.expiresAt).toLocaleString())}
         ${offer.counterRate == null ? '' : ` · shipper counter $${escapeHtml(offer.counterRate)}`}</span>${actions}</div>`;
     }).join('') : '<p class="field-note">No active offers.</p>';
@@ -213,25 +232,9 @@
     document.body.classList.toggle('compact-workspace', preferences.layout === 'compact');
   }
 
-  function populateSiteConfiguration(configuration) {
-    const values = {
-      siteBrandName: configuration.brandName,
-      siteLogoUrl: configuration.logoUrl,
-      siteAccentColor: configuration.accentColor,
-      siteLandingHeading: configuration.landingHeading,
-      siteLandingCopy: configuration.landingCopy,
-      siteWorkspaceHeading: configuration.workspaceHeading,
-      siteWorkspaceCopy: configuration.workspaceCopy,
-      siteFooterMessage: configuration.footerMessage,
-      siteLayoutWidth: configuration.layoutWidth
-    };
-    Object.entries(values).forEach(([id, value]) => { byId(id).value = value; });
-  }
-
   async function init() {
     identity = await requireRole(['ADMIN', 'DISPATCHER', 'CUSTOMER', 'COURIER']);
     if (!identity) return;
-    const siteConfiguration = await window.siteConfigurationReady;
     let preferences = { theme: 'light', layout: 'comfortable' };
     try {
       preferences = await api('/api/preferences');
@@ -272,7 +275,6 @@
     byId('dispatchPanel').hidden = !['ADMIN', 'DISPATCHER'].includes(identity.role);
     if (['ADMIN', 'DISPATCHER'].includes(identity.role)) {
       byId('workspaceEyebrow').textContent = 'DISPATCH MATCHING';
-      byId('workspaceTitle').textContent = siteConfiguration?.workspaceHeading || 'Visual Deck Builder';
     }
     byId('loadShipperEmailField').hidden = identity.role === 'CUSTOMER';
     byId('myLoads').hidden = identity.role !== 'CUSTOMER';
@@ -414,40 +416,6 @@
       });
       if (identity.role === 'ADMIN') {
         byId('driverApplicationsAdmin').hidden = false;
-        byId('siteCustomizationAdmin').hidden = false;
-        if (siteConfiguration) {
-          populateSiteConfiguration(siteConfiguration);
-        } else {
-          setMessage('siteConfigurationMessage', 'Could not load site settings. Check the server and reload this page.', 'error');
-        }
-        byId('siteConfigurationForm').addEventListener('submit', async event => {
-          event.preventDefault();
-          const button = event.currentTarget.querySelector('button[type="submit"]');
-          button.disabled = true;
-          try {
-            const updated = await api('/api/site-config', {
-              method: 'PUT',
-              body: JSON.stringify({
-                brandName: byId('siteBrandName').value.trim(),
-                logoUrl: byId('siteLogoUrl').value.trim(),
-                accentColor: byId('siteAccentColor').value,
-                landingHeading: byId('siteLandingHeading').value.trim(),
-                landingCopy: byId('siteLandingCopy').value.trim(),
-                workspaceHeading: byId('siteWorkspaceHeading').value.trim(),
-                workspaceCopy: byId('siteWorkspaceCopy').value.trim(),
-                footerMessage: byId('siteFooterMessage').value.trim(),
-                layoutWidth: byId('siteLayoutWidth').value
-              })
-            });
-            window.applySiteConfiguration(updated);
-            byId('workspaceTitle').textContent = updated.workspaceHeading;
-            setMessage('siteConfigurationMessage', 'Site settings saved for all users.', 'success');
-          } catch (error) {
-            setMessage('siteConfigurationMessage', `Could not save site settings: ${error.message}`, 'error');
-          } finally {
-            button.disabled = false;
-          }
-        });
         const refreshApplications = async () => {
           try {
             await loadDriverApplications();
