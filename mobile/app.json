@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Backhaulin",
+    "slug": "backhaulin",
+    "scheme": "backhaulin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bluesmarty.backhaulin"
+    },
+    "android": {
+      "package": "com.bluesmarty.backhaulin"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

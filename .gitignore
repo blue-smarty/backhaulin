@@ -1,4 +1,7 @@
 backend/target/
 backend/node_modules/
 backend/src/main/resources/static/ocr/
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
 .env
